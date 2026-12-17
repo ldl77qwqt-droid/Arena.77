@@ -16,3 +16,4 @@ Import the repo, add the same env vars, deploy.
 - Live data is cached 15s server-side (near real-time, not instant); other ranges 5 min. The UI shows last update time.
 - Not yet built: match detail (events/lineups), WebSockets, auth UI, notifications delivery, calendar views, search, news, 3D.
 - Standings/scorers: enter the provider league ID (e.g. 39 Premier League, 140 La Liga, 307 Saudi Pro League)..
+.
