@@ -1,3 +1,9 @@
 @tailwind base;@tailwind components;@tailwind utilities;
-body{background:#07060d;color:#e8e6f4}
-.glass{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(14px)}
+body{background:#F0F0F0;color:#151515}
+h1,h2,h3,.english{font-family:'Playfair Display',serif}
+.arabic,.arabic h2,.arabic h3{font-family:'Dubai','Tajawal',sans-serif}
+.glass{background:#fff;border:1px solid #dcdcdc}
+button,a{transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+button:active,a:active{transform:scale(.95)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #151515;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active,a:active{transform:none}}
