@@ -22,7 +22,11 @@ function Events({id}:{id:number}){
   </div>);
 }
 
-const TABS=[["home","🏠","الرئيسية","Home"],["search","🔍","بحث","Search"],["reports","📊","التقارير","Reports"],["settings","⚙️","الإعدادات","Settings"]] as const;
+const TABS=[
+  ["home","M3 11.5 12 4l9 7.5M5.5 10v10h5v-6h3v6h5V10","الرئيسية","Home"],
+  ["search","M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4.5 4.5","بحث","Search"],
+  ["reports","M5 20v-7M12 20V4M19 20v-11","التقارير","Reports"],
+  ["settings","M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4","الإعدادات","Settings"]] as const;
 const RANGES=["live","today","tomorrow","week"] as const;
 export default function Home(){
   const [lang,setLang]=useState<Lang>("ar"), [sport,setSport]=useState<Sport>("football"), [range,setRange]=useState<typeof RANGES[number]>("live");
@@ -60,7 +64,7 @@ export default function Home(){
 
   const label=(m:Match)=>m.status==="LIVE"?t.live:m.status==="FINISHED"?t.finished:m.status==="POSTPONED"?t.postponed:t.upcoming;
   return(
-  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`mx-auto max-w-3xl px-4 pb-28 pt-6 ${RTL.includes(lang)?"arabic":"english"}`}>
+  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`mx-auto max-w-3xl px-4 pb-36 pt-6 ${RTL.includes(lang)?"arabic":"english"}`}>
     <header className="flex items-end justify-between border-b-4 border-black pb-3">
       <h1 className="text-5xl font-black leading-none">ARENA X</h1>
     </header>
@@ -122,8 +126,10 @@ export default function Home(){
       <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="glass w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
     </section>}
 
-    <nav aria-label="tabs" className="fixed inset-x-0 bottom-0 z-10 flex justify-around bg-[#C6A875] text-black" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
-      {TABS.map(([k,icon,a,en])=><button key={k} onClick={()=>{setTab(k);window.scrollTo(0,0);}} aria-current={tab===k?"page":undefined} className={`flex flex-1 flex-col items-center py-2 text-xs ${tab===k?"font-black":"opacity-60"}`}><span className="text-xl">{icon}</span>{ar?a:en}</button>)}
+    <nav aria-label="tabs" className="fixed inset-x-4 z-10 mx-auto flex max-w-sm justify-around rounded-[28px] border border-white/10 bg-[#202020] p-2" style={{bottom:"calc(12px + env(safe-area-inset-bottom))",boxShadow:"0 12px 35px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)"}}>
+      {TABS.map(([k,d,a,en])=><motion.button key={k} whileTap={{scale:.9}} animate={{y:tab===k?-6:0}} onClick={()=>{setTab(k);window.scrollTo(0,0);}} aria-current={tab===k?"page":undefined} className="flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[11px] text-[#C6A875]" style={tab===k?{background:"rgba(198,168,117,0.12)",boxShadow:"0 0 22px rgba(198,168,117,0.3)"}:undefined}>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={tab===k?2.2:1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>
+        {lang==="ar"?a:en}</motion.button>)}
     </nav>
   </main>);
 }
