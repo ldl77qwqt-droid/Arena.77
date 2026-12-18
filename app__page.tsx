@@ -11,11 +11,11 @@ function Events({id}:{id:number}){
   const toggle=async()=>{ setOpen(!open); if(open) return; setBad(false);
     try{ const r=await fetch(`/api/events?fixture=${id}`); if(!r.ok) throw 0; setList((await r.json()).events); }catch{ setBad(true); } };
   const shown=(list??[]).filter(e=>!varOnly||e.type==="Var");
-  const icon=(e:any)=>e.type==="Goal"?"⚽":e.type==="Var"?"📺":e.type==="subst"?"🔁":e.detail?.includes("Red")?"🟥":"🟨";
+  const icon=(e:any)=>e.type==="Goal"?"●":e.type==="Var"?"VAR":e.type==="subst"?"⇄":<span className={e.detail?.includes("Red")?"text-red-700":"text-amber-500"}>■</span>;
   return(<div className="mt-3 border-t border-black/10 pt-2 text-xs">
     <button onClick={toggle} aria-expanded={open} className="w-full py-1 opacity-70">{open?"▲":"▼"} الأحداث و VAR</button>
     {open&&<motion.div initial={{opacity:0,y:-6}} animate={{opacity:1,y:0}}>
-      <button onClick={()=>setVarOnly(!varOnly)} aria-pressed={varOnly} className={`my-2 rounded-lg px-3 py-1 ${varOnly?"bg-black text-white":"glass"}`}>📺 VAR فقط</button>
+      <button onClick={()=>setVarOnly(!varOnly)} aria-pressed={varOnly} className={`my-2 rounded-lg px-3 py-1 ${varOnly?"chip-on":"glass"}`}>VAR فقط</button>
       {bad?<p>تعذر تحميل الأحداث</p>:!list?<p className="animate-pulse">…</p>:shown.length===0?<p>ماكو أحداث متوفرة</p>:
         <ul className="space-y-1">{shown.map((e,i)=><li key={i} className={e.type==="Var"?"font-bold text-amber-700":""}>{e.min} {icon(e)} {e.player} · {e.team}{e.type==="Var"?` · ${e.detail}`:""}</li>)}</ul>}
     </motion.div>}
@@ -64,18 +64,18 @@ export default function Home(){
 
   const label=(m:Match)=>m.status==="LIVE"?t.live:m.status==="FINISHED"?t.finished:m.status==="POSTPONED"?t.postponed:t.upcoming;
   return(
-  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`mx-auto max-w-3xl px-4 pb-36 pt-6 ${RTL.includes(lang)?"arabic":"english"}`}>
-    <header className="flex items-end justify-between border-b-4 border-black pb-3">
-      <h1 className="text-5xl font-black leading-none">ARENA X</h1>
+  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`mx-auto max-w-3xl px-4 pb-36 pt-6 ${RTL.includes(lang)?"arabic":"english"} ${tab==="home"?"":"calm"}`}>
+    <header className="rounded-3xl bg-[#0E1626] px-5 py-4 shadow-[0_12px_35px_rgba(14,22,38,.35)]">
+      <h1 className="silver-blue-text title-in text-5xl font-black leading-tight">ARENA X</h1>
     </header>
     {photo&&<img src="/hero.jpg" alt="" className="mt-4 aspect-[16/9] w-full object-cover"/>}
     {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="glass mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
     {(tab==="home"||tab==="search")&&<>
     <div className="mt-5 flex gap-2">
-      {(["football","basketball"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"bg-black text-white":"glass"}`}>{s==="football"?"⚽ ":"🏀 "}{t[s]}</button>)}
+      {(["football","basketball"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"glass"}`}>{t[s]}</button>)}
     </div>
     <nav className="mt-3 flex gap-2 overflow-x-auto">
-      {RANGES.map(r=><button key={r} onClick={()=>setRange(r)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${range===r?"bg-black text-white":"glass"}`}>{t[r]}</button>)}
+      {RANGES.map(r=><button key={r} onClick={()=>setRange(r)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${range===r?"chip-on":"glass"}`}>{t[r]}</button>)}
     </nav>
     <p className="mt-2 text-xs opacity-60">{t.tz} · {data&&`${t.updated}: ${new Date(data.fetchedAt).toLocaleTimeString(lang,{timeZone:"Asia/Baghdad"})}`}{range==="live"&&" · 20s"}</p>
 
@@ -102,7 +102,7 @@ export default function Home(){
     </>}
 
     {tab==="home"&&<a href="https://x.com/FabrizioRomano" target="_blank" rel="noopener noreferrer" className="glass mt-6 block rounded-2xl p-4 text-sm">
-      📰 أخبار الانتقالات: حساب فابريزيو رومانو على X ↗
+      أخبار الانتقالات: حساب فابريزيو رومانو على X ↗
     </a>}
 
     {tab==="reports"&&sport!=="football"&&<p className="glass mt-6 rounded-2xl p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
@@ -122,7 +122,7 @@ export default function Home(){
         {Object.entries(LANGS).map(([k,v])=><option key={k} value={k}>{v}</option>)}
       </select>
       </label>
-    <button onClick={()=>setOnlyFav(v=>!v)} aria-pressed={onlyFav} className={`block w-full rounded-lg px-3 py-1.5 text-sm ${onlyFav?"bg-black text-white":"glass"}`}>{lang==="ar"?"★ مفضلتي فقط":"★ Favorites"}</button>
+    <button onClick={()=>setOnlyFav(v=>!v)} aria-pressed={onlyFav} className={`block w-full rounded-lg px-3 py-1.5 text-sm ${onlyFav?"chip-on":"glass"}`}>{lang==="ar"?"★ مفضلتي فقط":"★ Favorites"}</button>
       <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="glass w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
     </section>}
 

@@ -1,9 +1,23 @@
 @tailwind base;@tailwind components;@tailwind utilities;
-body{background:#F0F0F0;color:#151515}
-h1,h2,h3,.english{font-family:'Playfair Display',serif}
-.arabic,.arabic h2,.arabic h3{font-family:'Dubai','Tajawal',sans-serif}
-.glass{background:#fff;border:1px solid #dcdcdc}
-button,a{transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+html{scroll-behavior:smooth}
+body{background:#E8E8EA;color:#0E1626;font-family:Inter,Dubai,Tajawal,sans-serif}
+/* silver-blue page background */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(135deg,#E8E8EA 0%,#B0B7C3 25%,#74A9E6 50%,#3A6FD8 75%,#F0F6FF 100%)}
+.silver-blue{background:linear-gradient(135deg,#E8E8EA 0%,#B0B7C3 25%,#74A9E6 50%,#3A6FD8 75%,#F0F6FF 100%)}
+.silver-blue-text{background:linear-gradient(90deg,#9AA8BA,#FFFFFF,#74A9E6,#DCEBFF,#FFFFFF);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+h1{font-family:'Playfair Display',serif}
+h2,h3{font-family:Montserrat,Dubai,sans-serif}
+.arabic,.arabic h1,.arabic h2,.arabic h3{font-family:Dubai,Tajawal,sans-serif}
+/* title: fade in, rise, one silver-blue sheen */
+.title-in{animation:rise .9s ease both,sheen 2.4s ease .5s 1 both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
+/* silver glass labels with a blue gleam */
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(176,183,195,.35));border:1px solid rgba(255,255,255,.75);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px rgba(116,169,230,.25),0 4px 14px rgba(58,111,216,.18)}
+.chip-on{background:linear-gradient(135deg,#74A9E6,#3A6FD8);color:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 14px rgba(58,111,216,.4)}
+/* calmer sub pages */
+.calm h2{font-size:1.15rem!important;font-weight:700!important}
+button,a,.glass{transition:transform .15s ease,background-color .2s ease,opacity .2s ease,box-shadow .2s ease}
 button:active,a:active{transform:scale(.95)}
-button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #151515;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active,a:active{transform:none}}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #0E1626;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active,a:active{transform:none}.silver-blue-text{background-position:0 0}}
