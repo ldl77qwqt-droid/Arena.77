@@ -1,34 +1,26 @@
-// Server-only. Football + basketball via API-Sports (verify coverage per league in your plan).
-const HOST = { football:"https://v3.football.api-sports.io", basketball:"https://v1.basketball.api-sports.io" };
+// Server-only data layer: football-data.org (free plan: 12 competitions, 10 requests/min, delayed scores).
 export const TZ = "Asia/Baghdad";
-export type Sport = "football"|"basketball";
+export type Sport = "football";
 export type Status = "LIVE"|"UPCOMING"|"FINISHED"|"POSTPONED";
 export interface Match { id:number; sport:Sport; status:Status; clock:string|null; date:string; league:string; leagueLogo:string;
   home:{name:string;logo:string}; away:{name:string;logo:string}; score:[number|null,number|null]; venue:string|null }
 
-export async function api(sport:Sport, path:string, revalidate:number){
-  const key = process.env.API_SPORTS_KEY;
-  if(!key) throw new Error("API_SPORTS_KEY is not set");
-  const r = await fetch(HOST[sport]+path,{headers:{"x-apisports-key":key},next:{revalidate}});
+export async function fd(path:string, revalidate:number){
+  const key = process.env.FOOTBALL_DATA_KEY;
+  if(!key) throw new Error("FOOTBALL_DATA_KEY is not set");
+  const r = await fetch("https://api.football-data.org/v4"+path,{headers:{"X-Auth-Token":key},next:{revalidate}});
+  if(r.status===429) throw new Error("Rate limit reached, try again in a minute");
+  if(r.status===403) throw new Error("Not included in the free plan");
   if(!r.ok) throw new Error("Provider HTTP "+r.status);
-  const j = await r.json();
-  if(j.errors && Object.keys(j.errors).length && !Array.isArray(j.errors)) throw new Error(JSON.stringify(j.errors));
-  return j.response as any[];
+  return r.json();
 }
-const FB_LIVE=["1H","HT","2H","ET","BT","P","LIVE","INT"], FB_DONE=["FT","AET","PEN"], BB_LIVE=["Q1","Q2","Q3","Q4","OT","BT","HT"], BB_DONE=["FT","AOT"];
-function status(s:string,live:string[],done:string[]):Status{
-  if(live.includes(s)) return "LIVE"; if(done.includes(s)) return "FINISHED";
-  if(["PST","POST","CANC","SUSP","ABD","AWD"].includes(s)) return "POSTPONED"; return "UPCOMING";
-}
-export function normalize(sport:Sport,x:any):Match{
-  if(sport==="football"){
-    const s=x.fixture.status.short;
-    return {id:x.fixture.id,sport,status:status(s,FB_LIVE,FB_DONE),clock:x.fixture.status.elapsed?x.fixture.status.elapsed+"'":s,date:x.fixture.date,
-      league:x.league.name,leagueLogo:x.league.logo,home:{name:x.teams.home.name,logo:x.teams.home.logo},away:{name:x.teams.away.name,logo:x.teams.away.logo},
-      score:[x.goals.home,x.goals.away],venue:x.fixture.venue?.name??null};
-  }
-  const s=x.status.short;
-  return {id:x.id,sport,status:status(s,BB_LIVE,BB_DONE),clock:x.status.timer?`${s} ${x.status.timer}'`:s,date:x.date,
-    league:x.league.name,leagueLogo:x.league.logo,home:{name:x.teams.home.name,logo:x.teams.home.logo},away:{name:x.teams.away.name,logo:x.teams.away.logo},
-    score:[x.scores.home.total,x.scores.away.total],venue:null};
+const LIVE=["IN_PLAY","PAUSED","EXTRA_TIME","PENALTY_SHOOTOUT"], DONE=["FINISHED","AWARDED"], OFF=["POSTPONED","CANCELLED","SUSPENDED"];
+export function normalize(x:any):Match{
+  const s:string=x.status;
+  return {id:x.id,sport:"football",status:LIVE.includes(s)?"LIVE":DONE.includes(s)?"FINISHED":OFF.includes(s)?"POSTPONED":"UPCOMING",
+    clock:s==="PAUSED"?"HT":LIVE.includes(s)?"LIVE":null,date:x.utcDate,
+    league:x.competition?.name??"",leagueLogo:x.competition?.emblem??"",
+    home:{name:x.homeTeam?.shortName||x.homeTeam?.name||"",logo:x.homeTeam?.crest??""},
+    away:{name:x.awayTeam?.shortName||x.awayTeam?.name||"",logo:x.awayTeam?.crest??""},
+    score:[x.score?.fullTime?.home??null,x.score?.fullTime?.away??null],venue:x.venue??null};
 }

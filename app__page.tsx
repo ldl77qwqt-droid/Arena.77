@@ -31,7 +31,7 @@ const RANGES=["live","today","tomorrow","week"] as const;
 export default function Home(){
   const [lang,setLang]=useState<Lang>("ar"), [sport,setSport]=useState<Sport>("football"), [range,setRange]=useState<typeof RANGES[number]>("live");
   const [data,setData]=useState<{matches:Match[];fetchedAt:string;delayedSeconds:number}|null>(null), [err,setErr]=useState(false), [loading,setLoading]=useState(true);
-  const [league,setLeague]=useState("39"), [table,setTable]=useState<any[]>([]), [scorers,setScorers]=useState<any[]>([]);
+  const [league,setLeague]=useState("PL"), [table,setTable]=useState<any[]>([]), [scorers,setScorers]=useState<any[]>([]);
   const [favs,setFavs]=useState<string[]>([]), [onlyFav,setOnlyFav]=useState(false), [ready,setReady]=useState(false);
   const [photo,setPhoto]=useState(false); // your own photo: public__hero.jpg
   useEffect(()=>{ const i=new Image(); i.onload=()=>setPhoto(true); i.src="/hero.jpg"; },[]);
@@ -41,7 +41,7 @@ export default function Home(){
 
   // Preferences live on the visitor's own device
   useEffect(()=>{ try{ const p=JSON.parse(localStorage.getItem("arena-prefs")||"{}");
-      if(p.lang in LANGS) setLang(p.lang); if(p.sport==="football"||p.sport==="basketball") setSport(p.sport);
+      if(p.lang in LANGS) setLang(p.lang); if(p.sport==="football") setSport(p.sport);
       if(RANGES.includes(p.range)) setRange(p.range); if(Array.isArray(p.favs)) setFavs(p.favs); setOnlyFav(!!p.onlyFav);
     }catch{} setReady(true); },[]);
   useEffect(()=>{ if(!ready) return; try{ localStorage.setItem("arena-prefs",JSON.stringify({lang,sport,range,favs,onlyFav})); }catch{} },[ready,lang,sport,range,favs,onlyFav]);
@@ -72,7 +72,7 @@ export default function Home(){
     {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="glass mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
     {(tab==="home"||tab==="search")&&<>
     <div className="mt-5 flex gap-2">
-      {(["football","basketball"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"glass"}`}>{t[s]}</button>)}
+      {(["football"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"glass"}`}>{t[s]}</button>)}
     </div>
     <nav className="mt-3 flex gap-2 overflow-x-auto">
       {RANGES.map(r=><button key={r} onClick={()=>setRange(r)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${range===r?"chip-on":"glass"}`}>{t[r]}</button>)}
@@ -94,8 +94,7 @@ export default function Home(){
             <span className="text-lg font-black tabular-nums">{m.status==="UPCOMING"?hhmm(m.date,lang):`${m.score[0]??0} - ${m.score[1]??0}`}</span>
             <span className="flex items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{m.away.name}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7"/></span>
           </div>
-          {m.sport==="football"&&m.status!=="UPCOMING"&&m.status!=="POSTPONED"&&<Events id={m.id}/>}
-          {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
+                    {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
         </motion.article>))}
     </section>
 
@@ -108,7 +107,7 @@ export default function Home(){
     {tab==="reports"&&sport!=="football"&&<p className="glass mt-6 rounded-2xl p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
     {tab==="reports"&&sport==="football"&&<section className="mt-6">
       <div className="flex items-center gap-2"><h2 className="text-2xl font-black">{t.standings}</h2>
-        <input value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} placeholder={t.league} className="glass w-24 rounded-lg bg-transparent px-2 py-1 text-xs"/></div>
+        <select value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} className="glass rounded-lg bg-transparent px-2 py-1 text-xs">{[["PL","Premier League"],["PD","La Liga"],["SA","Serie A"],["BL1","Bundesliga"],["FL1","Ligue 1"],["CL","Champions League"],["DED","Eredivisie"],["PPL","Primeira Liga"],["ELC","Championship"]].map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></div>
       <div className="glass mt-3 overflow-x-auto rounded-2xl"><table className="w-full text-xs"><tbody>
         {table.map(r=><tr key={r.rank} className="border-b border-black/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{r.team}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
       </tbody></table></div>

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { api } from "@/lib/provider";
+import { fd } from "@/lib/provider";
 export async function GET(req:NextRequest){
-  const p=req.nextUrl.searchParams, league=p.get("league"), season=p.get("season")??String(new Date().getFullYear()-(new Date().getMonth()<7?1:0));
-  if(!league) return NextResponse.json({error:"league required"},{status:400});
+  const code=req.nextUrl.searchParams.get("league")??"PL";
+  if(!/^[A-Z0-9]{2,4}$/.test(code)) return NextResponse.json({error:"bad league"},{status:400});
   try{
-    const rows=await api("football",`/players/topscorers?league=${league}&season=${season}`,900);
-    return NextResponse.json({players:rows.map((r:any)=>({name:r.player.name,photo:r.player.photo,team:r.statistics[0].team.name,goals:r.statistics[0].goals.total,assists:r.statistics[0].goals.assists})),fetchedAt:new Date().toISOString()});
-  }catch(e:any){ return NextResponse.json({error:e.message},{status:502}); }
+    const j=await fd(`/competitions/${code}/scorers?limit=10`,900);
+    return NextResponse.json({players:(j.scorers??[]).map((r:any)=>({name:r.player.name,team:r.team.shortName||r.team.name,goals:r.goals,assists:r.assists})),fetchedAt:new Date().toISOString()});
+  }catch(e:any){ return NextResponse.json({players:[],error:e.message}); }
 }
