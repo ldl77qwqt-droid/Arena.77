@@ -1,9 +1,24 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { LANGS, RTL, T, Lang } from "@/lib/i18n";
 import { hhmm } from "@/lib/time";
 import type { Match, Sport } from "@/lib/provider";
+
+// Official X timeline embed (X may show it empty to visitors who are not logged in)
+const XHTML='<a class="twitter-timeline" data-height="520" data-chrome="noheader nofooter transparent" data-dnt="true" href="https://twitter.com/FabrizioRomano">Fabrizio Romano</a>';
+function Romano({ar}:{ar:boolean}){
+  const ref=useRef<HTMLDivElement>(null);
+  useEffect(()=>{ const w=window as any; const run=()=>w.twttr?.widgets?.load(ref.current);
+    if(w.twttr?.widgets){ run(); return; }
+    let s=document.getElementById("twitter-wjs") as HTMLScriptElement|null;
+    if(!s){ s=document.createElement("script"); s.id="twitter-wjs"; s.async=true; s.src="https://platform.twitter.com/widgets.js"; document.body.appendChild(s); }
+    s.addEventListener("load",run); return ()=>s?.removeEventListener("load",run); },[]);
+  return(<section className="glass mt-6 rounded-2xl p-3">
+    <div ref={ref} className="max-h-[540px] overflow-y-auto" dangerouslySetInnerHTML={{__html:XHTML}}/>
+    <a href="https://x.com/FabrizioRomano" target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm">{ar?"فتح حساب فابريزيو رومانو على X ↗":"Open Fabrizio Romano on X ↗"}</a>
+  </section>);
+}
 
 // Tap to open a match: goals, cards and VAR decisions (one request per opening)
 function Events({id}:{id:number}){
@@ -100,9 +115,7 @@ export default function Home(){
 
     </>}
 
-    {tab==="home"&&<a href="https://x.com/FabrizioRomano" target="_blank" rel="noopener noreferrer" className="glass mt-6 block rounded-2xl p-4 text-sm">
-      أخبار الانتقالات: حساب فابريزيو رومانو على X ↗
-    </a>}
+    {tab==="home"&&<Romano ar={ar}/>}
 
     {tab==="reports"&&sport!=="football"&&<p className="glass mt-6 rounded-2xl p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
     {tab==="reports"&&sport==="football"&&<section className="mt-6">
