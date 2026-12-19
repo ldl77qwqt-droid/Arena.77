@@ -69,3 +69,5 @@ input::placeholder{color:var(--muted)}
 .signature{margin-top:2.5rem;text-align:center;font-family:"Great Vibes",cursive;font-size:clamp(2rem,6vw,3rem);line-height:1;color:var(--p-soft);direction:ltr}
 .countdown{margin:.6rem 0 0;font-size:.8rem;color:var(--p-soft);font-variant-numeric:tabular-nums}
 .countdown b{font-weight:600;color:var(--ink)}
+.goal-alerts{position:fixed;inset-inline:0;top:calc(env(safe-area-inset-top,0px) + .75rem);z-index:40;display:grid;gap:.5rem;justify-items:center;padding-inline:1rem;pointer-events:none}
+.goal-alert{margin:0;max-width:32rem;width:100%;padding:.75rem 1rem;border-radius:var(--radius);background:#000;border:1px solid var(--p1);box-shadow:0 0 0 1px rgba(155,92,255,.4),0 8px 24px rgba(0,0,0,.6);animation:enter .35s var(--ease) both;font-size:.95rem}

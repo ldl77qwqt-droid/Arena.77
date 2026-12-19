@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { localTeam } from "@/lib/names";
+import { LeaguePick, TeamsPanel, MatchInfo } from "@/lib/panels";
+import { CompetitionsHub, SourcesPanel } from "@/lib/analytics";
 import { motion } from "framer-motion";
 import { LANGS, RTL, T, Lang } from "@/lib/i18n";
 import { hhmm } from "@/lib/time";
@@ -64,6 +66,8 @@ const TABS=[
   ["home","M3 11.5 12 4l9 7.5M5.5 10v10h5v-6h3v6h5V10","الرئيسية","Home"],
   ["search","M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4.5 4.5","بحث","Search"],
   ["reports","M5 20v-7M12 20V4M19 20v-11","التقارير","Reports"],
+  ["teams","M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 12a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 5.2a3.5 3.5 0 0 1 0 6.6","الفرق","Teams"],
+  ["winners","M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4","البطولات","Winners"],
   ["settings","M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4","الإعدادات","Settings"]] as const;
 const RANGES=["live","today","tomorrow","week"] as const;
 export default function Home(){
@@ -90,8 +94,13 @@ export default function Home(){
   const rank=(m:Match)=>(favs.includes(m.home.logo)||favs.includes(m.away.logo)?2:0)+(favs.includes(m.leagueLogo)?1:0);
   const shown=[...(data?.matches??[])].filter(m=>!onlyFav||rank(m)>0).filter(m=>tab!=="search"||`${m.home.name} ${m.away.name} ${tn(m.home.name)} ${tn(m.away.name)} ${m.league}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>rank(b)-rank(a));
 
+  const prevGoals=useRef<Record<number,number>>({});
+  const [alerts,setAlerts]=useState<{k:number;m:Match}[]>([]);
   const load=useCallback(async()=>{
-    try{ const r=await fetch(`/api/matches?sport=${sport}&range=${range}`); if(!r.ok) throw 0; setData(await r.json()); setErr(false);}
+    try{ const r=await fetch(`/api/matches?sport=${sport}&range=${range}`); if(!r.ok) throw 0; const j=await r.json(); setData(j); setErr(false);
+      const fresh:Match[]=[]; for(const m of j.matches as Match[]){ const g=(m.score[0]??0)+(m.score[1]??0), was=prevGoals.current[m.id];
+        if(m.status==="LIVE"&&was!==undefined&&g>was) fresh.push(m); prevGoals.current[m.id]=g; }
+      if(fresh.length){ navigator.vibrate?.(200); fresh.forEach(m=>{ const k=Date.now()+m.id; setAlerts(a=>[...a,{k,m}]); setTimeout(()=>setAlerts(a=>a.filter(x=>x.k!==k)),9000); }); } }
     catch{ setErr(true);} finally{ setLoading(false);}
   },[sport,range]);
   useEffect(()=>{ if(!ready) return; setLoading(true); load(); if(range!=="live") return; const id=setInterval(load,20000); return()=>clearInterval(id); },[load,range,ready]);
@@ -134,6 +143,7 @@ export default function Home(){
             <span className="flex min-w-0 items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{tn(m.away.name)}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/></span>
           </div>
                     {m.status==="UPCOMING"&&<Countdown iso={m.date} ar={ar}/>}
+          <MatchInfo id={m.id} ar={ar} tn={tn}/>
           <H2H id={m.id} ar={ar} tn={tn}/>
           {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
         </motion.article>))}
@@ -147,7 +157,7 @@ export default function Home(){
     {tab==="reports"&&sport!=="football"&&<p className="surface mt-6 p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
     {tab==="reports"&&sport==="football"&&<section className="mt-6">
       <div className="flex items-center gap-2"><h2 className="text-2xl font-black">{t.standings}</h2>
-        <select value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} className="surface rounded-lg bg-transparent px-2 py-1 text-xs">{[["PL","Premier League"],["PD","La Liga"],["SA","Serie A"],["BL1","Bundesliga"],["FL1","Ligue 1"],["CL","Champions League"],["DED","Eredivisie"],["PPL","Primeira Liga"],["ELC","Championship"]].map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></div>
+        <LeaguePick value={league} onChange={setLeague} ar={ar}/></div>
       <div className="surface mt-3 overflow-x-auto"><table className="w-full text-xs"><tbody>
         {table.map(r=><tr key={r.rank} className="border-b border-white/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{tn(r.team)}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
       </tbody></table></div>
@@ -157,6 +167,8 @@ export default function Home(){
         <h2 className="mt-8 text-2xl font-black">{ar?"الصناعة (بين أبرز الهدافين)":"Assists (among top scorers)"}</h2>
         <ul className="surface mt-3 divide-y divide-white/10 text-sm">{[...scorers].filter(p=>p.assists>0).sort((x,y)=>y.assists-x.assists).map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {tn(p.team)}</span></span><b className="shrink-0">{p.assists}</b></li>)}</ul></>}
     </section>}
+    {tab==="teams"&&<TeamsPanel league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
+    {tab==="winners"&&<CompetitionsHub league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
     {tab==="settings"&&<section className="mt-6 space-y-4">
       <h2 className="text-2xl font-black">{ar?"الإعدادات":"Settings"}</h2>
       <label className="surface flex items-center justify-between p-4 text-sm">{ar?"اللغة":"Language"}
@@ -166,8 +178,10 @@ export default function Home(){
       </label>
     <button onClick={()=>setOnlyFav(v=>!v)} aria-pressed={onlyFav} className={`block w-full rounded-lg px-3 py-1.5 text-sm ${onlyFav?"chip-on":"surface"}`}>{lang==="ar"?"★ مفضلتي فقط":"★ Favorites"}</button>
       <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="surface w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
+      <SourcesPanel ar={ar}/>
     </section>}
 
+    <div role="status" aria-live="polite" className="goal-alerts">{alerts.map(({k,m})=><p key={k} className="goal-alert"><b>{ar?"هدف!":"Goal!"}</b> {tn(m.home.name)} {m.score[0]} - {m.score[1]} {tn(m.away.name)}</p>)}</div>
     <footer className="signature" aria-label="signature">MO77</footer>
     <nav aria-label={ar?"التنقل الرئيسي":"Main navigation"} className="app-nav">
       <svg width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="nav-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" style={{stopColor:"var(--p1)"}}/><stop offset="1" style={{stopColor:"var(--p2)"}}/></linearGradient></defs></svg>
