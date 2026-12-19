@@ -14,27 +14,32 @@ function Romano({ar}:{ar:boolean}){
     let s=document.getElementById("twitter-wjs") as HTMLScriptElement|null;
     if(!s){ s=document.createElement("script"); s.id="twitter-wjs"; s.async=true; s.src="https://platform.twitter.com/widgets.js"; document.body.appendChild(s); }
     s.addEventListener("load",run); return ()=>s?.removeEventListener("load",run); },[]);
-  return(<section className="glass mt-6 rounded-2xl p-3">
+  return(<section className="surface mt-6 p-3">
     <div ref={ref} className="max-h-[540px] overflow-y-auto" dangerouslySetInnerHTML={{__html:XHTML}}/>
     <a href="https://x.com/FabrizioRomano" target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm">{ar?"فتح حساب فابريزيو رومانو على X ↗":"Open Fabrizio Romano on X ↗"}</a>
   </section>);
 }
 
-// Tap to open a match: goals, cards and VAR decisions (one request per opening)
-function Events({id}:{id:number}){
-  const [open,setOpen]=useState(false), [varOnly,setVarOnly]=useState(false), [list,setList]=useState<any[]|null>(null), [bad,setBad]=useState(false);
-  const toggle=async()=>{ setOpen(!open); if(open) return; setBad(false);
-    try{ const r=await fetch(`/api/events?fixture=${id}`); if(!r.ok) throw 0; setList((await r.json()).events); }catch{ setBad(true); } };
-  const shown=(list??[]).filter(e=>!varOnly||e.type==="Var");
-  const icon=(e:any)=>e.type==="Goal"?"●":e.type==="Var"?"VAR":e.type==="subst"?"⇄":<span className={e.detail?.includes("Red")?"text-red-700":"text-amber-500"}>■</span>;
-  return(<div className="mt-3 border-t border-black/10 pt-2 text-xs">
-    <button onClick={toggle} aria-expanded={open} className="w-full py-1 opacity-70">{open?"▲":"▼"} الأحداث و VAR</button>
-    {open&&<motion.div initial={{opacity:0,y:-6}} animate={{opacity:1,y:0}}>
-      <button onClick={()=>setVarOnly(!varOnly)} aria-pressed={varOnly} className={`my-2 rounded-lg px-3 py-1 ${varOnly?"chip-on":"glass"}`}>VAR فقط</button>
-      {bad?<p>تعذر تحميل الأحداث</p>:!list?<p className="animate-pulse">…</p>:shown.length===0?<p>ماكو أحداث متوفرة</p>:
-        <ul className="space-y-1">{shown.map((e,i)=><li key={i} className={e.type==="Var"?"font-bold text-amber-700":""}>{e.min} {icon(e)} {e.player} · {e.team}{e.type==="Var"?` · ${e.detail}`:""}</li>)}</ul>}
-    </motion.div>}
+// Previous meetings of the two teams (loaded when the row is opened)
+function H2H({id,ar}:{id:number;ar:boolean}){
+  const [open,setOpen]=useState(false), [d,setD]=useState<any>(null), [bad,setBad]=useState(false);
+  const toggle=async()=>{ setOpen(!open); if(open||d) return; setBad(false);
+    try{ const r=await fetch(`/api/h2h?match=${id}`); if(!r.ok) throw 0; setD(await r.json()); }catch{ setBad(true); } };
+  return(<div className="mt-3 text-xs">
+    <button onClick={toggle} aria-expanded={open} className="surface w-full px-3 text-start opacity-80">{open?"▲":"▼"} {ar?"المواجهات السابقة":"Previous meetings"}</button>
+    {open&&<div className="mt-2 tab-in">
+      {bad?<p>{ar?"تعذر تحميل المواجهات":"Could not load"}</p>:!d?<div className="skeleton" aria-hidden="true"/>:d.total===0?<p>{ar?"ماكو مواجهات سابقة متوفرة":"No previous meetings found"}</p>:<>
+        <p className="mb-2 opacity-80">{d.home.name} {d.home.wins} · {ar?"تعادل":"Draws"} {d.draws} · {d.away.name} {d.away.wins}</p>
+        <ul className="divide-y divide-white/10">{d.matches.map((m:any,i:number)=><li key={i} className="flex justify-between gap-2 py-2"><span className="min-w-0 break-words">{m.home} {m.score[0]??"-"} : {m.score[1]??"-"} {m.away}</span><span className="shrink-0 opacity-60">{new Date(m.date).getFullYear()}</span></li>)}</ul></>}
+    </div>}
   </div>);
+}
+
+// VAR archive: search links only, the site does not host or copy any video
+function VarArchive({ar}:{ar:boolean}){
+  const links:[string,string][]=[[ar?"فيديوهات قرارات الـVAR (يوتيوب)":"VAR decisions on YouTube","https://www.youtube.com/results?search_query=VAR+decisions+explained"],[ar?"أرشيف أخبار الـVAR (بحث)":"VAR news archive (search)","https://www.google.com/search?q=VAR+decisions+archive"]];
+  return(<section className="mt-6"><h2 className="text-xl font-black">{ar?"أرشيف الـVAR":"VAR archive"}</h2>
+    <ul className="mt-2 grid gap-2">{links.map(([t,u])=><li key={u}><a href={u} target="_blank" rel="noopener noreferrer" className="surface block px-4 py-3 text-sm">{t} ↗</a></li>)}</ul></section>);
 }
 
 const TABS=[
@@ -62,7 +67,7 @@ export default function Home(){
   useEffect(()=>{ if(!ready) return; try{ localStorage.setItem("arena-prefs",JSON.stringify({lang,sport,range,favs,onlyFav})); }catch{} },[ready,lang,sport,range,favs,onlyFav]);
 
   // The logo URL identifies a league or team (names can repeat)
-  const star=(k:string,name:string)=><button onClick={()=>setFavs(f=>f.includes(k)?f.filter(x=>x!==k):[...f,k])} aria-label={`★ ${name}`} aria-pressed={favs.includes(k)} className={`p-1 text-base ${favs.includes(k)?"text-amber-500":"opacity-40"}`}>{favs.includes(k)?"★":"☆"}</button>;
+  const star=(k:string,name:string)=><button onClick={()=>setFavs(f=>f.includes(k)?f.filter(x=>x!==k):[...f,k])} aria-label={`★ ${name}`} aria-pressed={favs.includes(k)} className={`star${favs.includes(k)?" is-on":""}`}>{favs.includes(k)?"★":"☆"}</button>;
   const rank=(m:Match)=>(favs.includes(m.home.logo)||favs.includes(m.away.logo)?2:0)+(favs.includes(m.leagueLogo)?1:0);
   const shown=[...(data?.matches??[])].filter(m=>!onlyFav||rank(m)>0).filter(m=>tab!=="search"||`${m.home.name} ${m.away.name} ${m.league}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>rank(b)-rank(a));
 
@@ -79,69 +84,77 @@ export default function Home(){
 
   const label=(m:Match)=>m.status==="LIVE"?t.live:m.status==="FINISHED"?t.finished:m.status==="POSTPONED"?t.postponed:t.upcoming;
   return(
-  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`mx-auto max-w-3xl px-4 pb-36 pt-6 ${RTL.includes(lang)?"arabic":"english"} ${tab==="home"?"":"calm"}`}>
-    <header className="rounded-3xl bg-[#0E1626] px-5 py-4 shadow-[0_12px_35px_rgba(14,22,38,.35)]">
-      <h1 className="silver-blue-text title-in text-5xl font-black leading-tight">ARENA X</h1>
+  <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`shell ${RTL.includes(lang)?"arabic":"english"} ${tab==="home"?"":"calm"}`}>
+    <header className="px-1 py-2">
+      <h1 className="logo silver-blue-text title-in">ARENA X</h1>
     </header>
     {photo&&<img src="/hero.jpg" alt="" className="mt-4 aspect-[16/9] w-full object-cover"/>}
-    {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="glass mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
+    {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="surface mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
     {(tab==="home"||tab==="search")&&<>
     <div className="mt-5 flex gap-2">
-      {(["football"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"glass"}`}>{t[s]}</button>)}
+      {(["football"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"surface"}`}>{t[s]}</button>)}
     </div>
-    <nav className="mt-3 flex gap-2 overflow-x-auto">
-      {RANGES.map(r=><button key={r} onClick={()=>setRange(r)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${range===r?"chip-on":"glass"}`}>{t[r]}</button>)}
+    <nav aria-label={ar?"الفترة":"Range"} className="mt-3 flex flex-wrap gap-2">
+      {RANGES.map(r=><button key={r} onClick={()=>setRange(r)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${range===r?"chip-on":"surface"}`}>{t[r]}</button>)}
     </nav>
     <p className="mt-2 text-xs opacity-60">{t.tz} · {data&&`${t.updated}: ${new Date(data.fetchedAt).toLocaleTimeString(lang,{timeZone:"Asia/Baghdad"})}`}{range==="live"&&" · 20s"}</p>
 
-    <section className="mt-4 divide-y divide-black/15 border-t border-black">
-      {loading&&[0,1,2].map(i=><div key={i} className="glass h-20 animate-pulse rounded-2xl"/>)}
-      {err&&<p className="glass rounded-2xl p-4 text-sm">{t.error}</p>}
-      {!loading&&!err&&shown.length===0&&<p className="glass rounded-2xl p-4 text-sm">{t.none}</p>}
+    <section className="match-list mt-4">
+      {loading&&[0,1,2].map(i=><div key={i} className="skeleton" aria-hidden="true"/>)}
+      {err&&<p className="surface p-4 text-sm">{t.error}</p>}
+      {!loading&&!err&&shown.length===0&&<p className="surface p-4 text-sm">{t.none}</p>}
       {shown.map(m=>(
-        <motion.article key={m.id} layout className="py-5 first:py-8">
+        <motion.article key={m.id} layout className={`match${m.status==="LIVE"?" match--live":""}`}>
           <div className="flex items-center justify-between text-xs opacity-70">
             <span className="flex items-center gap-1"><img src={m.leagueLogo} alt="" loading="lazy" className="h-4 w-4"/>{m.league}{star(m.leagueLogo,m.league)}</span>
-            <span className={m.status==="LIVE"?"font-bold text-red-700":""}>{label(m)}{m.status==="LIVE"&&m.clock?` · ${m.clock}`:""}</span>
+            <span className={m.status==="LIVE"?"font-bold text-red-400":""}>{label(m)}{m.status==="LIVE"&&m.clock?` · ${m.clock}`:""}</span>
           </div>
-          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
-            <span className="flex items-center gap-2"><img src={m.home.logo} alt="" loading="lazy" className="h-7 w-7"/>{m.home.name}{star(m.home.logo,m.home.name)}</span>
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
+            <span className="flex min-w-0 items-center gap-2"><img src={m.home.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/>{m.home.name}{star(m.home.logo,m.home.name)}</span>
             <span className="text-lg font-black tabular-nums">{m.status==="UPCOMING"?hhmm(m.date,lang):`${m.score[0]??0} - ${m.score[1]??0}`}</span>
-            <span className="flex items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{m.away.name}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7"/></span>
+            <span className="flex min-w-0 items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{m.away.name}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/></span>
           </div>
-                    {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
+                    <H2H id={m.id} ar={ar}/>
+          {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
         </motion.article>))}
     </section>
 
     </>}
 
     {tab==="home"&&<Romano ar={ar}/>}
+    {tab==="home"&&<VarArchive ar={ar}/>}
 
-    {tab==="reports"&&sport!=="football"&&<p className="glass mt-6 rounded-2xl p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
+    {tab==="reports"&&sport!=="football"&&<p className="surface mt-6 p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
     {tab==="reports"&&sport==="football"&&<section className="mt-6">
       <div className="flex items-center gap-2"><h2 className="text-2xl font-black">{t.standings}</h2>
-        <select value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} className="glass rounded-lg bg-transparent px-2 py-1 text-xs">{[["PL","Premier League"],["PD","La Liga"],["SA","Serie A"],["BL1","Bundesliga"],["FL1","Ligue 1"],["CL","Champions League"],["DED","Eredivisie"],["PPL","Primeira Liga"],["ELC","Championship"]].map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></div>
-      <div className="glass mt-3 overflow-x-auto rounded-2xl"><table className="w-full text-xs"><tbody>
-        {table.map(r=><tr key={r.rank} className="border-b border-black/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{r.team}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
+        <select value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} className="surface rounded-lg bg-transparent px-2 py-1 text-xs">{[["PL","Premier League"],["PD","La Liga"],["SA","Serie A"],["BL1","Bundesliga"],["FL1","Ligue 1"],["CL","Champions League"],["DED","Eredivisie"],["PPL","Primeira Liga"],["ELC","Championship"]].map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></div>
+      <div className="surface mt-3 overflow-x-auto"><table className="w-full text-xs"><tbody>
+        {table.map(r=><tr key={r.rank} className="border-b border-white/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{r.team}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
       </tbody></table></div>
       <h2 className="mt-8 text-2xl font-black">{t.scorers}</h2>
-      <ul className="glass mt-3 divide-y divide-black/10 rounded-2xl text-sm">{scorers.map(p=><li key={p.name} className="flex justify-between p-3"><span>{p.name} <span className="opacity-50">· {p.team}</span></span><b>{p.goals}</b></li>)}</ul>
+      <ul className="surface mt-3 divide-y divide-white/10 text-sm">{scorers.map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {p.team}</span></span><span className="shrink-0 tabular-nums"><b>{p.goals}</b><span className="opacity-60"> · {ar?"صناعة":"A"} {p.assists??0}</span></span></li>)}</ul>
+      {scorers.some(p=>p.assists>0)&&<>
+        <h2 className="mt-8 text-2xl font-black">{ar?"الصناعة (بين أبرز الهدافين)":"Assists (among top scorers)"}</h2>
+        <ul className="surface mt-3 divide-y divide-white/10 text-sm">{[...scorers].filter(p=>p.assists>0).sort((x,y)=>y.assists-x.assists).map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {p.team}</span></span><b className="shrink-0">{p.assists}</b></li>)}</ul></>}
     </section>}
     {tab==="settings"&&<section className="mt-6 space-y-4">
       <h2 className="text-2xl font-black">{ar?"الإعدادات":"Settings"}</h2>
-      <label className="glass flex items-center justify-between rounded-2xl p-4 text-sm">{ar?"اللغة":"Language"}
-      <select value={lang} onChange={e=>setLang(e.target.value as Lang)} className="glass rounded-lg bg-transparent px-2 py-1 text-sm">
+      <label className="surface flex items-center justify-between p-4 text-sm">{ar?"اللغة":"Language"}
+      <select value={lang} onChange={e=>setLang(e.target.value as Lang)} className="surface rounded-lg bg-transparent px-2 py-1 text-sm">
         {Object.entries(LANGS).map(([k,v])=><option key={k} value={k}>{v}</option>)}
       </select>
       </label>
-    <button onClick={()=>setOnlyFav(v=>!v)} aria-pressed={onlyFav} className={`block w-full rounded-lg px-3 py-1.5 text-sm ${onlyFav?"chip-on":"glass"}`}>{lang==="ar"?"★ مفضلتي فقط":"★ Favorites"}</button>
-      <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="glass w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
+    <button onClick={()=>setOnlyFav(v=>!v)} aria-pressed={onlyFav} className={`block w-full rounded-lg px-3 py-1.5 text-sm ${onlyFav?"chip-on":"surface"}`}>{lang==="ar"?"★ مفضلتي فقط":"★ Favorites"}</button>
+      <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="surface w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
     </section>}
 
-    <nav aria-label="tabs" className="fixed inset-x-4 z-10 mx-auto flex max-w-sm justify-around rounded-[28px] border border-white/10 bg-[#202020] p-2" style={{bottom:"calc(12px + env(safe-area-inset-bottom))",boxShadow:"0 12px 35px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)"}}>
-      {TABS.map(([k,d,a,en])=><motion.button key={k} whileTap={{scale:.9}} animate={{y:tab===k?-6:0}} onClick={()=>{setTab(k);window.scrollTo(0,0);}} aria-current={tab===k?"page":undefined} className="flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[11px] text-[#C6A875]" style={tab===k?{background:"rgba(198,168,117,0.12)",boxShadow:"0 0 22px rgba(198,168,117,0.3)"}:undefined}>
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={tab===k?2.2:1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>
-        {lang==="ar"?a:en}</motion.button>)}
+    <nav aria-label={ar?"التنقل الرئيسي":"Main navigation"} className="app-nav">
+      <svg width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="nav-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" style={{stopColor:"var(--p1)"}}/><stop offset="1" style={{stopColor:"var(--p2)"}}/></linearGradient></defs></svg>
+      <ul className="app-nav__list">
+        {TABS.map(([k,d,a,en])=><li key={k}><button onClick={()=>{setTab(k);window.scrollTo({top:0,behavior:"smooth"});}} aria-current={tab===k?"page":undefined} className="app-nav__item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="url(#nav-grad)" strokeWidth={tab===k?2.2:1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>
+          <span>{ar?a:en}</span></button></li>)}
+      </ul>
     </nav>
   </main>);
 }
