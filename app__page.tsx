@@ -53,8 +53,8 @@ export default function Home(){
   const [data,setData]=useState<{matches:Match[];fetchedAt:string;delayedSeconds:number}|null>(null), [err,setErr]=useState(false), [loading,setLoading]=useState(true);
   const [league,setLeague]=useState("PL"), [table,setTable]=useState<any[]>([]), [scorers,setScorers]=useState<any[]>([]);
   const [favs,setFavs]=useState<string[]>([]), [onlyFav,setOnlyFav]=useState(false), [ready,setReady]=useState(false);
-  const [photo,setPhoto]=useState(false); // your own photo: public__hero.jpg
-  useEffect(()=>{ const i=new Image(); i.onload=()=>setPhoto(true); i.src="/hero.jpg"; },[]);
+  const [logo,setLogo]=useState(false), [photo,setPhoto]=useState(false); // your own photo: public__hero.jpg
+  useEffect(()=>{ const i=new Image(); i.onload=()=>setPhoto(true); i.src="/hero.jpg"; const l=new Image(); l.onload=()=>setLogo(true); l.src="/logo.png"; },[]);
   const [tab,setTab]=useState<typeof TABS[number][0]>("home"), [q,setQ]=useState("");
   const ar=lang==="ar";
   const t=T[lang];
@@ -86,7 +86,7 @@ export default function Home(){
   return(
   <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`shell ${RTL.includes(lang)?"arabic":"english"} ${tab==="home"?"":"calm"}`}>
     <header className="px-1 py-2">
-      <h1 className="logo silver-blue-text title-in">ARENA X</h1>
+      <div className="brand">{logo&&<img src="/logo.png" alt="" className="brand__img"/>}<h1 className="logo silver-blue-text title-in">24HOURS</h1></div>
     </header>
     {photo&&<img src="/hero.jpg" alt="" className="mt-4 aspect-[16/9] w-full object-cover"/>}
     {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="surface mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
@@ -148,6 +148,7 @@ export default function Home(){
       <button onClick={()=>{setFavs([]);setOnlyFav(false);}} className="surface w-full rounded-lg px-3 py-2 text-sm">{ar?`مسح المفضلة (${favs.length})`:`Clear favorites (${favs.length})`}</button>
     </section>}
 
+    <footer className="signature" aria-label="signature">MO77</footer>
     <nav aria-label={ar?"التنقل الرئيسي":"Main navigation"} className="app-nav">
       <svg width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="nav-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" style={{stopColor:"var(--p1)"}}/><stop offset="1" style={{stopColor:"var(--p2)"}}/></linearGradient></defs></svg>
       <ul className="app-nav__list">
