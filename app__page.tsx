@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { localTeam } from "@/lib/names";
 import { motion } from "framer-motion";
 import { LANGS, RTL, T, Lang } from "@/lib/i18n";
 import { hhmm } from "@/lib/time";
@@ -20,8 +21,25 @@ function Romano({ar}:{ar:boolean}){
   </section>);
 }
 
+// One shared clock for every countdown on the page
+const clockSubs=new Set<()=>void>(); let clockId:ReturnType<typeof setInterval>|undefined;
+function useNow(){
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{ const f=()=>setNow(Date.now()); clockSubs.add(f); f();
+    if(!clockId) clockId=setInterval(()=>clockSubs.forEach(x=>x()),1000);
+    return ()=>{ clockSubs.delete(f); if(!clockSubs.size&&clockId){ clearInterval(clockId); clockId=undefined; } }; },[]);
+  return now;
+}
+function Countdown({iso,ar}:{iso:string;ar:boolean}){
+  const left=Math.floor((new Date(iso).getTime()-useNow())/1000);
+  if(left<=0) return <p className="countdown">{ar?"المباراة على وشك البدء":"Starting soon"}</p>;
+  const d=Math.floor(left/86400), p=(n:number)=>String(n).padStart(2,"0");
+  const hms=`${p(Math.floor(left%86400/3600))}:${p(Math.floor(left%3600/60))}:${p(left%60)}`;
+  return <p className="countdown" role="timer">{ar?"تبدأ بعد":"Starts in"} {d>0&&`${d} ${ar?"يوم":"d"} `}<b>{hms}</b></p>;
+}
+
 // Previous meetings of the two teams (loaded when the row is opened)
-function H2H({id,ar}:{id:number;ar:boolean}){
+function H2H({id,ar,tn}:{id:number;ar:boolean;tn:(n:string)=>string}){
   const [open,setOpen]=useState(false), [d,setD]=useState<any>(null), [bad,setBad]=useState(false);
   const toggle=async()=>{ setOpen(!open); if(open||d) return; setBad(false);
     try{ const r=await fetch(`/api/h2h?match=${id}`); if(!r.ok) throw 0; setD(await r.json()); }catch{ setBad(true); } };
@@ -29,8 +47,8 @@ function H2H({id,ar}:{id:number;ar:boolean}){
     <button onClick={toggle} aria-expanded={open} className="surface w-full px-3 text-start opacity-80">{open?"▲":"▼"} {ar?"المواجهات السابقة":"Previous meetings"}</button>
     {open&&<div className="mt-2 tab-in">
       {bad?<p>{ar?"تعذر تحميل المواجهات":"Could not load"}</p>:!d?<div className="skeleton" aria-hidden="true"/>:d.total===0?<p>{ar?"ماكو مواجهات سابقة متوفرة":"No previous meetings found"}</p>:<>
-        <p className="mb-2 opacity-80">{d.home.name} {d.home.wins} · {ar?"تعادل":"Draws"} {d.draws} · {d.away.name} {d.away.wins}</p>
-        <ul className="divide-y divide-white/10">{d.matches.map((m:any,i:number)=><li key={i} className="flex justify-between gap-2 py-2"><span className="min-w-0 break-words">{m.home} {m.score[0]??"-"} : {m.score[1]??"-"} {m.away}</span><span className="shrink-0 opacity-60">{new Date(m.date).getFullYear()}</span></li>)}</ul></>}
+        <p className="mb-2 opacity-80">{tn(d.home.name)} {d.home.wins} · {ar?"تعادل":"Draws"} {d.draws} · {tn(d.away.name)} {d.away.wins}</p>
+        <ul className="divide-y divide-white/10">{d.matches.map((m:any,i:number)=><li key={i} className="flex justify-between gap-2 py-2"><span className="min-w-0 break-words">{tn(m.home)} {m.score[0]??"-"} : {m.score[1]??"-"} {tn(m.away)}</span><span className="shrink-0 opacity-60">{new Date(m.date).getFullYear()}</span></li>)}</ul></>}
     </div>}
   </div>);
 }
@@ -58,6 +76,7 @@ export default function Home(){
   const [tab,setTab]=useState<typeof TABS[number][0]>("home"), [q,setQ]=useState("");
   const ar=lang==="ar";
   const t=T[lang];
+  const tn=(n:string)=>localTeam(n,lang);
 
   // Preferences live on the visitor's own device
   useEffect(()=>{ try{ const p=JSON.parse(localStorage.getItem("arena-prefs")||"{}");
@@ -69,7 +88,7 @@ export default function Home(){
   // The logo URL identifies a league or team (names can repeat)
   const star=(k:string,name:string)=><button onClick={()=>setFavs(f=>f.includes(k)?f.filter(x=>x!==k):[...f,k])} aria-label={`★ ${name}`} aria-pressed={favs.includes(k)} className={`star${favs.includes(k)?" is-on":""}`}>{favs.includes(k)?"★":"☆"}</button>;
   const rank=(m:Match)=>(favs.includes(m.home.logo)||favs.includes(m.away.logo)?2:0)+(favs.includes(m.leagueLogo)?1:0);
-  const shown=[...(data?.matches??[])].filter(m=>!onlyFav||rank(m)>0).filter(m=>tab!=="search"||`${m.home.name} ${m.away.name} ${m.league}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>rank(b)-rank(a));
+  const shown=[...(data?.matches??[])].filter(m=>!onlyFav||rank(m)>0).filter(m=>tab!=="search"||`${m.home.name} ${m.away.name} ${tn(m.home.name)} ${tn(m.away.name)} ${m.league}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>rank(b)-rank(a));
 
   const load=useCallback(async()=>{
     try{ const r=await fetch(`/api/matches?sport=${sport}&range=${range}`); if(!r.ok) throw 0; setData(await r.json()); setErr(false);}
@@ -110,11 +129,12 @@ export default function Home(){
             <span className={m.status==="LIVE"?"font-bold text-red-400":""}>{label(m)}{m.status==="LIVE"&&m.clock?` · ${m.clock}`:""}</span>
           </div>
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
-            <span className="flex min-w-0 items-center gap-2"><img src={m.home.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/>{m.home.name}{star(m.home.logo,m.home.name)}</span>
+            <span className="flex min-w-0 items-center gap-2"><img src={m.home.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/>{tn(m.home.name)}{star(m.home.logo,m.home.name)}</span>
             <span className="text-lg font-black tabular-nums">{m.status==="UPCOMING"?hhmm(m.date,lang):`${m.score[0]??0} - ${m.score[1]??0}`}</span>
-            <span className="flex min-w-0 items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{m.away.name}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/></span>
+            <span className="flex min-w-0 items-center justify-end gap-2">{star(m.away.logo,m.away.name)}{tn(m.away.name)}<img src={m.away.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0"/></span>
           </div>
-                    <H2H id={m.id} ar={ar}/>
+                    {m.status==="UPCOMING"&&<Countdown iso={m.date} ar={ar}/>}
+          <H2H id={m.id} ar={ar} tn={tn}/>
           {m.venue&&<p className="mt-2 text-xs opacity-50">{m.venue}</p>}
         </motion.article>))}
     </section>
@@ -129,13 +149,13 @@ export default function Home(){
       <div className="flex items-center gap-2"><h2 className="text-2xl font-black">{t.standings}</h2>
         <select value={league} onChange={e=>setLeague(e.target.value)} aria-label={t.league} className="surface rounded-lg bg-transparent px-2 py-1 text-xs">{[["PL","Premier League"],["PD","La Liga"],["SA","Serie A"],["BL1","Bundesliga"],["FL1","Ligue 1"],["CL","Champions League"],["DED","Eredivisie"],["PPL","Primeira Liga"],["ELC","Championship"]].map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></div>
       <div className="surface mt-3 overflow-x-auto"><table className="w-full text-xs"><tbody>
-        {table.map(r=><tr key={r.rank} className="border-b border-white/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{r.team}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
+        {table.map(r=><tr key={r.rank} className="border-b border-white/10"><td className="p-2">{r.rank}</td><td className="flex items-center gap-2 p-2"><img src={r.logo} alt="" className="h-4 w-4"/>{tn(r.team)}</td><td>{r.p}</td><td>{r.w}-{r.d}-{r.l}</td><td>{r.gd}</td><td className="font-bold">{r.pts} {t.pts}</td><td className="p-2 tracking-widest">{r.form}</td></tr>)}
       </tbody></table></div>
       <h2 className="mt-8 text-2xl font-black">{t.scorers}</h2>
-      <ul className="surface mt-3 divide-y divide-white/10 text-sm">{scorers.map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {p.team}</span></span><span className="shrink-0 tabular-nums"><b>{p.goals}</b><span className="opacity-60"> · {ar?"صناعة":"A"} {p.assists??0}</span></span></li>)}</ul>
+      <ul className="surface mt-3 divide-y divide-white/10 text-sm">{scorers.map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {tn(p.team)}</span></span><span className="shrink-0 tabular-nums"><b>{p.goals}</b><span className="opacity-60"> · {ar?"صناعة":"A"} {p.assists??0}</span></span></li>)}</ul>
       {scorers.some(p=>p.assists>0)&&<>
         <h2 className="mt-8 text-2xl font-black">{ar?"الصناعة (بين أبرز الهدافين)":"Assists (among top scorers)"}</h2>
-        <ul className="surface mt-3 divide-y divide-white/10 text-sm">{[...scorers].filter(p=>p.assists>0).sort((x,y)=>y.assists-x.assists).map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {p.team}</span></span><b className="shrink-0">{p.assists}</b></li>)}</ul></>}
+        <ul className="surface mt-3 divide-y divide-white/10 text-sm">{[...scorers].filter(p=>p.assists>0).sort((x,y)=>y.assists-x.assists).map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {tn(p.team)}</span></span><b className="shrink-0">{p.assists}</b></li>)}</ul></>}
     </section>}
     {tab==="settings"&&<section className="mt-6 space-y-4">
       <h2 className="text-2xl font-black">{ar?"الإعدادات":"Settings"}</h2>

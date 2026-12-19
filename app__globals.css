@@ -16,7 +16,7 @@ img{max-width:100%}
 
 /* ---- layout ---- */
 .shell{width:100%;max-width:72rem;margin-inline:auto;min-height:100dvh;
-  padding:clamp(1rem,3vw,2rem) clamp(1rem,4vw,2rem) calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 1.5rem)}
+  padding:calc(env(safe-area-inset-top,0px) + clamp(1rem,3vw,2rem)) clamp(1rem,4vw,2rem) calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 1.5rem)}
 .calm{max-width:48rem}
 main > section,main > .tab-in{animation:enter .35s var(--ease) both}
 @keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -62,3 +62,10 @@ input::placeholder{color:var(--muted)}
 .app-nav__item[aria-current="page"]::before{content:"";position:absolute;top:0;width:2rem;height:2px;border-radius:2px;background:var(--purple-grad);box-shadow:0 0 12px var(--p1)}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.silver-blue-text{background-position:0 0}}
+
+/* ---- brand and signature ---- */
+.brand{display:flex;align-items:center;gap:clamp(.6rem,2vw,1rem)}
+.brand__img{height:clamp(2.25rem,8vw,4rem);width:auto;max-width:30vw;object-fit:contain}
+.signature{margin-top:2.5rem;text-align:center;font-family:"Great Vibes",cursive;font-size:clamp(2rem,6vw,3rem);line-height:1;color:var(--p-soft);direction:ltr}
+.countdown{margin:.6rem 0 0;font-size:.8rem;color:var(--p-soft);font-variant-numeric:tabular-nums}
+.countdown b{font-weight:600;color:var(--ink)}
