@@ -94,8 +94,8 @@ function Analytics({ ar, tn }: { ar: boolean; tn: (n: string) => string }) {
   </section>);
 }
 
-export function CompetitionsHub(p: Props) {
-  const [v, setV] = useState<"winners" | "analytics">("winners");
+export function CompetitionsHub({ initial, ...p }: Props & { initial?: "winners" | "analytics" }) {
+  const [v, setV] = useState<"winners" | "analytics">(initial ?? "winners");
   return (<section className="mt-6"><div className="flex flex-wrap gap-2" role="tablist">
     {([["winners", "الفائزون", "Winners"], ["analytics", "التحليلات المتقدمة", "Advanced analytics"]] as const).map(([k, a, e]) => <button key={k} role="tab" aria-selected={v === k} onClick={() => setV(k)} className={`px-4 text-sm ${v === k ? "chip-on" : "surface"}`}>{p.ar ? a : e}</button>)}</div>
     {v === "winners" ? <WinnersPanel {...p} /> : <Analytics ar={p.ar} tn={p.tn} />}</section>);

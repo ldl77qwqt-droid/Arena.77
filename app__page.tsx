@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { localTeam } from "@/lib/names";
 import { LeaguePick, TeamsPanel, MatchInfo } from "@/lib/panels";
 import { CompetitionsHub, SourcesPanel } from "@/lib/analytics";
+import Landing from "@/lib/landing";
 import { motion } from "framer-motion";
 import { LANGS, RTL, T, Lang } from "@/lib/i18n";
 import { hhmm } from "@/lib/time";
@@ -81,6 +82,9 @@ export default function Home(){
   const ar=lang==="ar";
   const t=T[lang];
   const tn=(n:string)=>localTeam(n,lang);
+  const [entered,setEntered]=useState<boolean|null>(null), [hubInit,setHubInit]=useState<"winners"|"analytics">("winners");
+  useEffect(()=>{ try{ setEntered(sessionStorage.getItem("24h-entered")==="1"); }catch{ setEntered(true); } },[]);
+  const enter=(to?:"analytics")=>{ try{ sessionStorage.setItem("24h-entered","1"); }catch{} if(to){ setHubInit(to); setTab("winners"); } setEntered(true); };
 
   // Preferences live on the visitor's own device
   useEffect(()=>{ try{ const p=JSON.parse(localStorage.getItem("arena-prefs")||"{}");
@@ -111,6 +115,8 @@ export default function Home(){
   },[league,sport,tab]);
 
   const label=(m:Match)=>m.status==="LIVE"?t.live:m.status==="FINISHED"?t.finished:m.status==="POSTPONED"?t.postponed:t.upcoming;
+  if(entered===null) return <div style={{minHeight:"100dvh",background:"#07090D"}} aria-hidden="true"/>;
+  if(!entered) return <Landing ar={ar} setLang={setLang} tn={tn} onEnter={enter}/>;
   return(
   <main dir={RTL.includes(lang)?"rtl":"ltr"} className={`shell ${RTL.includes(lang)?"arabic":"english"} ${tab==="home"?"":"calm"}`}>
     <header className="px-1 py-2">
@@ -168,7 +174,7 @@ export default function Home(){
         <ul className="surface mt-3 divide-y divide-white/10 text-sm">{[...scorers].filter(p=>p.assists>0).sort((x,y)=>y.assists-x.assists).map(p=><li key={p.name} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words">{p.name} <span className="opacity-50">· {tn(p.team)}</span></span><b className="shrink-0">{p.assists}</b></li>)}</ul></>}
     </section>}
     {tab==="teams"&&<TeamsPanel league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
-    {tab==="winners"&&<CompetitionsHub league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
+    {tab==="winners"&&<CompetitionsHub key={hubInit} initial={hubInit} league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
     {tab==="settings"&&<section className="mt-6 space-y-4">
       <h2 className="text-2xl font-black">{ar?"الإعدادات":"Settings"}</h2>
       <label className="surface flex items-center justify-between p-4 text-sm">{ar?"اللغة":"Language"}
