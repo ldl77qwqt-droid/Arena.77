@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { WinnersPanel, useJson, Loading, Fail } from "@/lib/panels";
-import type { MatchSummary, Capability } from "@/lib/providers/types";
+import type { MatchSummary, PlayerStats, Capability } from "@/lib/providers/types";
 
 const COLORS = ["#9B5CFF", "#C6A875"]; // home, away
 type Props = { league: string; setLeague: (v: string) => void; ar: boolean; tn: (n: string) => string };
@@ -28,9 +28,32 @@ const POS: Record<string, [number, number]> = { "Goalkeeper": [6, 40], "Right Ba
   "Right Attacking Midfield": [76, 54], "Center Attacking Midfield": [76, 40], "Left Attacking Midfield": [76, 26], "Right Wing": [84, 70], "Left Wing": [84, 10],
   "Secondary Striker": [92, 40], "Right Center Forward": [98, 50], "Center Forward": [100, 40], "Left Center Forward": [98, 30] };
 
+function PlayerCompare({ players, names, ar }: { players: PlayerStats[]; names: [string, string]; ar: boolean }) {
+  const L = (a: string, e: string) => ar ? a : e, key = (p: PlayerStats) => `${p.t}|${p.name}`;
+  const [ka, setKa] = useState(""), [kb, setKb] = useState("");
+  const a = players.find(p => key(p) === ka) ?? null, b = players.find(p => key(p) === kb) ?? null;
+  const acc = (p: PlayerStats) => p.passes ? Math.round(p.passesOk / p.passes * 100) : 0;
+  const M: [string, string, (p: PlayerStats) => number][] = [["التسديدات", "Shots", p => p.shots], ["xG", "xG", p => p.xg], ["xA", "xA", p => p.xa], ["تمريرات مفتاحية", "Key passes", p => p.keyPasses],
+    ["دقة التمرير %", "Pass accuracy %", acc], ["أفعال دفاعية", "Defensive actions", p => p.defensive]];
+  const opts = (skip: string) => [0, 1].map(t => <optgroup key={t} label={names[t]}>{players.filter(p => p.t === t && key(p) !== skip).map(p => <option key={key(p)} value={key(p)}>{p.name}</option>)}</optgroup>);
+  const ax = (i: number, r: number) => [50 + r * Math.cos((-90 + i * 60) * Math.PI / 180), 50 + r * Math.sin((-90 + i * 60) * Math.PI / 180)];
+  const poly = (p: PlayerStats, q: PlayerStats) => M.map(([, , f], i) => { const m = Math.max(f(p), f(q), 1e-9), [x, y] = ax(i, 36 * f(p) / m); return `${x.toFixed(1)},${y.toFixed(1)}`; }).join(" ");
+  return (<div className="grid gap-3">
+    <div className="flex flex-wrap gap-2"><select value={ka} onChange={e => setKa(e.target.value)} aria-label={L("اللاعب الأول", "Player 1")} className="surface min-w-0 flex-1 bg-transparent px-3 text-sm"><option value="">{L("اللاعب الأول", "Player 1")}</option>{opts(kb)}</select>
+      <select value={kb} onChange={e => setKb(e.target.value)} aria-label={L("اللاعب الثاني", "Player 2")} className="surface min-w-0 flex-1 bg-transparent px-3 text-sm"><option value="">{L("اللاعب الثاني", "Player 2")}</option>{opts(ka)}</select></div>
+    {a && b ? <><svg viewBox="0 0 100 100" className="surface mx-auto h-auto w-full max-w-sm p-2" role="img" aria-label="radar">
+        {[.25, .5, .75, 1].map(k => <polygon key={k} points={M.map((_, i) => ax(i, 36 * k).map(v => v.toFixed(1)).join(",")).join(" ")} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth=".3" />)}
+        {M.map(([x, y], i) => { const [px, py] = ax(i, 44); return <text key={i} x={px} y={py} fontSize="3.6" textAnchor="middle" fill="rgba(243,235,255,.75)">{ar ? x : y}</text>; })}
+        <polygon points={poly(a, b)} fill={COLORS[a.t]} fillOpacity=".3" stroke={COLORS[a.t]} strokeWidth=".8" /><polygon points={poly(b, a)} fill={COLORS[b.t]} fillOpacity=".3" stroke={COLORS[b.t]} strokeWidth=".8" /></svg>
+      <div className="surface divide-y divide-white/10 px-4"><div className="flex justify-between py-2 text-sm font-bold"><span style={{ color: COLORS[a.t] }}>{a.name}</span><span style={{ color: COLORS[b.t] }}>{b.name}</span></div>
+        {M.map(([x, y, f]) => <Bar key={y} label={ar ? x : y} a={f(a)} b={f(b)} fmt={v => Number.isInteger(v) ? String(v) : v.toFixed(2)} />)}</div></>
+      : <p className="text-sm opacity-70">{L("اختر لاعبين من هذه المباراة للمقارنة.", "Pick two players from this match to compare.")}</p>}
+    <p className="text-xs opacity-70">{L("المقارنة داخل هذه المباراة فقط، من أحداث حقيقية.", "Comparison within this match only, from real events.")}</p></div>);
+}
+
 function MatchView({ id, home, away, ar, tn }: { id: number; home: string; away: string; ar: boolean; tn: (n: string) => string }) {
   const d = useJson<MatchSummary>(`/api/analytics/match?id=${id}&h=${encodeURIComponent(home)}&a=${encodeURIComponent(away)}`);
-  const [view, setView] = useState<"stats" | "shots" | "momentum" | "heat" | "xi">("stats");
+  const [view, setView] = useState<"stats" | "shots" | "momentum" | "heat" | "players" | "xi">("stats");
   const [who, setWho] = useState("team0");
   const L = (a: string, e: string) => ar ? a : e;
   useEffect(() => setWho("team0"), [id]);
@@ -41,15 +64,22 @@ function MatchView({ id, home, away, ar, tn }: { id: number; home: string; away:
   if (d.bad || !s) return <Fail ar={ar} />;
   const [A, B] = s.teams, poss = A.passes + B.passes ? Math.round(A.passes / (A.passes + B.passes) * 100) : 0;
   const acc = (t: typeof A) => t.passes ? Math.round(t.passesOk / t.passes * 100) : 0;
-  const VIEWS: [typeof view, string, string][] = [["stats", "الإحصاءات", "Stats"], ["shots", "خريطة التسديد", "Shot map"], ["momentum", "الزخم", "Momentum"], ["heat", "الخريطة الحرارية", "Heatmap"], ["xi", "التشكيلة", "Line-up"]];
+  const VIEWS: [typeof view, string, string][] = [["stats", "الإحصاءات", "Stats"], ["shots", "خريطة التسديد", "Shot map"], ["momentum", "الزخم", "Momentum"], ["heat", "الخريطة الحرارية", "Heatmap"], ["players", "مقارنة اللاعبين", "Players"], ["xi", "التشكيلة", "Line-up"]];
   const maxB = Math.max(.1, ...s.momentum.flatMap(b => [b.h, b.a])), w = 100 / Math.max(1, s.momentum.length);
   return (<div className="mt-4">
     <div className="flex items-center justify-between gap-3 text-center"><b className="min-w-0 flex-1 break-words" style={{ color: COLORS[0] }}>{tn(A.name)}</b><span className="font-[Montserrat] text-3xl font-bold tabular-nums">{A.goals} - {B.goals}</span><b className="min-w-0 flex-1 break-words" style={{ color: COLORS[1] }}>{tn(B.name)}</b></div>
     <div className="mt-3 flex flex-wrap gap-2" role="tablist">{VIEWS.map(([k, a, e]) => <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`px-3 text-sm ${view === k ? "chip-on" : "surface"}`}>{L(a, e)}</button>)}</div>
     <div className="mt-3">
-      {view === "stats" && <div className="surface divide-y divide-white/10 px-4"><Bar label="xG" a={A.xg} b={B.xg} fmt={v => v.toFixed(2)} /><Bar label={L("التسديدات", "Shots")} a={A.shots} b={B.shots} /><Bar label={L("على المرمى", "On target")} a={A.onTarget} b={B.onTarget} />
+      {view === "stats" && <><div className="surface divide-y divide-white/10 px-4">
+        <Bar label="xG" a={A.xg} b={B.xg} fmt={v => v.toFixed(2)} /><Bar label="xA" a={A.xa} b={B.xa} fmt={v => v.toFixed(2)} />
+        <Bar label={L("xGA (الأهداف المتوقعة ضده)", "xGA (expected goals against)")} a={B.xg} b={A.xg} fmt={v => v.toFixed(2)} />
+        <Bar label={L("التسديدات", "Shots")} a={A.shots} b={B.shots} /><Bar label={L("على المرمى", "On target")} a={A.onTarget} b={B.onTarget} />
+        <Bar label={L("فرص كبيرة (xG ≥ 0.3)", "Big chances (xG ≥ 0.3)")} a={A.bigChances} b={B.bigChances} />
         <Bar label={L("التمريرات", "Passes")} a={A.passes} b={B.passes} /><Bar label={L("دقة التمرير %", "Pass accuracy %")} a={acc(A)} b={acc(B)} />
-        <Bar label={L("الاستحواذ % (تقدير من التمريرات)", "Possession % (estimated from passes)")} a={poss} b={100 - poss} /></div>}
+        <Bar label={L("تمريرات مفتاحية", "Key passes")} a={A.keyPasses} b={B.keyPasses} /><Bar label={L("أفعال دفاعية", "Defensive actions")} a={A.defensive} b={B.defensive} />
+        <Bar label={L("الاستحواذ % (تقدير من التمريرات)", "Possession % (estimated from passes)")} a={poss} b={100 - poss} />
+        <div className="flex justify-between gap-3 py-2 text-sm opacity-60"><span>{L("الهجمات الخطرة", "Dangerous attacks")}</span><span>{L("غير متوفر في المصدر", "Not in the source")}</span></div></div>
+        <p className="mt-2 text-xs opacity-70">{L("xG وxA وطبيعة التسديد من المصدر. الفرص الكبيرة والأفعال الدفاعية والاستحواذ محسوبة من الأحداث بتعريف مبسّط.", "xG, xA and shot data come from the source. Big chances, defensive actions and possession are counted from events with a simple definition.")}</p></>}
       {view === "shots" && <><Pitch>{s.shots.map((x, i) => { const px = x.t ? 120 - x.x : x.x, py = x.t ? 80 - x.y : x.y, goal = x.o === "Goal";
         return <circle key={i} cx={px} cy={py} r={1 + x.xg * 6} fill={goal ? COLORS[x.t] : "none"} fillOpacity=".85" stroke={COLORS[x.t]} strokeWidth=".6"><title>{`${x.p} · ${x.m}' · xG ${x.xg.toFixed(2)} · ${x.o}`}</title></circle>; })}</Pitch>
         <p className="mt-2 text-xs opacity-70">{L("الدائرة المليئة = هدف، وحجمها = قيمة xG. الفريق الأول يهاجم يميناً.", "Filled = goal, size = xG. The first team attacks to the right.")}</p></>}
@@ -60,6 +90,7 @@ function MatchView({ id, home, away, ar, tn }: { id: number; home: string; away:
           {[0, 1].map(t => <optgroup key={t} label={tn(s.teams[t].name)}><option value={`team${t}`}>{L("الفريق كله", "Whole team")}</option>{s.heat.players.filter(p => p.t === t).map(p => <option key={p.name} value={`${t}|${p.name}`}>{p.name}</option>)}</optgroup>)}</select>
         <Pitch>{heat && <Heat cells={heat.cells} color={heat.color} />}</Pitch>
         <p className="mt-2 text-xs opacity-70">{L("مواقع الأحداث المسجلة (لمسات وتمريرات وتسديدات…) وليس تتبعاً كاملاً للحركة.", "Locations of recorded events (touches, passes, shots…), not full movement tracking.")}</p></>}
+      {view === "players" && <PlayerCompare players={s.players} names={[tn(A.name), tn(B.name)]} ar={ar} />}
       {view === "xi" && <div className="grid gap-4">{[0, 1].map(t => { const x = s.xi[t]; return (<div key={t}><h3 className="text-sm font-bold" style={{ color: COLORS[t] }}>{tn(s.teams[t].name)}{x?.formation && ` · ${x.formation}`}</h3>
         {x ? <><Pitch>{x.players.map(p => { const c = POS[p.position]; return c ? <g key={p.name}><circle cx={c[0]} cy={c[1]} r="3.4" fill={COLORS[t]} /><text x={c[0]} y={c[1] + 1.2} textAnchor="middle" fontSize="3.4" fill="#000" fontWeight="700">{p.number ?? ""}</text></g> : null; })}</Pitch>
           <ul className="mt-2 grid grid-cols-2 gap-x-3 text-xs">{x.players.map(p => <li key={p.name}><span className="inline-block w-6 tabular-nums opacity-60">{p.number ?? "–"}</span>{p.name}</li>)}</ul></> : <p className="text-sm opacity-70">{L("التشكيلة غير متوفرة.", "Line-up unavailable.")}</p>}</div>); })}

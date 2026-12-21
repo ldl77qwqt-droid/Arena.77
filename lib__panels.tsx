@@ -65,11 +65,26 @@ export function TeamsPanel({ league, setLeague, ar, tn }: { league: string; setL
 
 export function WinnersPanel({ league, setLeague, ar, tn }: { league: string; setLeague: (v: string) => void; ar: boolean; tn: (n: string) => string }) {
   const w = useJson<any>(`/api/winners?league=${league}`);
-  return (<section className="mt-6">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl font-black">{ar ? "الفائزون بالبطولات" : "Competition winners"}</h2><LeaguePick value={league} onChange={setLeague} ar={ar} /></div>
-    {w.loading ? <Loading /> : w.bad ? <Fail ar={ar} /> : !w.data?.winners.length ? <p className="mt-3 text-sm opacity-70">{ar ? "ماكو فائزين مسجّلين لهذه البطولة." : "No winners recorded."}</p> :
-      <ul className="surface mt-3 divide-y divide-white/10 text-sm">{w.data.winners.map((x: any) => <li key={x.start} className="flex items-center gap-3 p-3">
-        <span className="w-16 shrink-0 tabular-nums opacity-60">{x.season}</span><img src={x.crest} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" /><span className="min-w-0 break-words">{tn(x.name)}</span></li>)}</ul>}
+  const [year, setYear] = useState<number | null>(null);
+  useEffect(() => setYear(null), [league]);
+  const list: any[] = w.data?.winners ?? [], cur = list.find(x => x.year === year) ?? list[0] ?? null;
+  const d = useJson<any>(cur ? `/api/winner-detail?league=${league}&year=${cur.year}` : null);
+  const i = cur ? list.indexOf(cur) : -1, step = (k: number) => list[i + k] && setYear(list[i + k].year);
+  const L = (a: string, e: string) => ar ? a : e;
+  const fin = d.data?.final, f = (n: string) => tn(n);
+  return (<section className="mt-4">
+    <div className="flex flex-wrap items-center gap-2">{w.data?.competition?.emblem && <img src={w.data.competition.emblem} alt="" className="h-9 w-9 object-contain" />}<h2 className="text-2xl font-black">{w.data?.competition?.name ?? L("الفائزون بالبطولات", "Winners")}</h2><LeaguePick value={league} onChange={setLeague} ar={ar} /></div>
+    {w.loading ? <Loading /> : w.bad ? <Fail ar={ar} /> : !cur ? <p className="mt-3 text-sm opacity-70">{L("ماكو فائزين مسجّلين من 1990 بهذا المصدر.", "No winners since 1990 in this source.")}</p> : <>
+      <div className="timeline mt-4" role="listbox" aria-label={L("السنة", "Year")}>{list.map(x => <button key={x.year} role="option" aria-selected={x.year === cur.year} onClick={() => setYear(x.year)} className={x.year === cur.year ? "is-on" : ""}><i aria-hidden="true" /><span>{x.season}</span></button>)}</div>
+      <div className="surface mt-3 p-4"><div className="flex items-center justify-between gap-2"><button onClick={() => step(1)} disabled={!list[i + 1]} aria-label={L("الأقدم", "Older")} className="surface px-3">‹</button>
+        <b className="tabular-nums">{cur.season}</b><button onClick={() => step(-1)} disabled={!list[i - 1]} aria-label={L("الأحدث", "Newer")} className="surface px-3">›</button></div>
+        <div className="mt-4 flex items-center gap-3"><img src={cur.crest} alt="" className="h-14 w-14 object-contain" /><div><p className="text-xs opacity-60">{L("البطل", "Champion")}</p><p className="text-xl font-bold">{f(cur.name)}</p></div></div>
+        {d.loading ? <Loading /> : d.data?.runnerUp ? <div className="mt-4 flex items-center gap-3 border-t border-white/10 pt-3"><img src={d.data.runnerUp.crest} alt="" className="h-9 w-9 object-contain" /><div><p className="text-xs opacity-60">{L("الوصيف", "Runner-up")}</p><p className="font-semibold">{f(d.data.runnerUp.name)}</p></div></div>
+          : <p className="mt-4 border-t border-white/10 pt-3 text-xs opacity-60">{L("الوصيف والنهائي غير متوفرين لهذا الموسم بالخطة الحالية.", "Runner-up and final are not available for this season in the current plan.")}</p>}
+        {fin && <p className="mt-3 text-sm tabular-nums"><span className="opacity-60">{L("النهائي: ", "Final: ")}</span>{f(fin.home)} {fin.score[0] ?? "–"} - {fin.score[1] ?? "–"} {f(fin.away)}{fin.pens && ` (${L("ركلات", "pens")} ${fin.pens[0]}-${fin.pens[1]})`}
+          <span className="block text-xs opacity-60">{new Date(fin.date).toLocaleDateString(ar ? "ar-IQ" : "en-GB", { year: "numeric", month: "long", day: "numeric" })}</span></p>}
+      </div></>}
+    <p className="mt-3 text-xs opacity-60">{L("البيانات من football-data.org وتغطي ما يعيده المصدر من 1990. الموسم غير المكتمل لا يُعرض فائزه.", "Data from football-data.org, covering what the source returns from 1990. A season in progress shows no winner yet.")}</p>
   </section>);
 }
 

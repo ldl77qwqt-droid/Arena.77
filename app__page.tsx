@@ -4,6 +4,8 @@ import { localTeam } from "@/lib/names";
 import { LeaguePick, TeamsPanel, MatchInfo } from "@/lib/panels";
 import { CompetitionsHub, SourcesPanel } from "@/lib/analytics";
 import Landing from "@/lib/landing";
+import { PlayerSearch } from "@/lib/players";
+import SourcesFooter from "@/lib/sources";
 import { motion } from "framer-motion";
 import { LANGS, RTL, T, Lang } from "@/lib/i18n";
 import { hhmm } from "@/lib/time";
@@ -78,7 +80,7 @@ export default function Home(){
   const [favs,setFavs]=useState<string[]>([]), [onlyFav,setOnlyFav]=useState(false), [ready,setReady]=useState(false);
   const [logo,setLogo]=useState(false), [photo,setPhoto]=useState(false); // your own photo: public__hero.jpg
   useEffect(()=>{ const i=new Image(); i.onload=()=>setPhoto(true); i.src="/hero.jpg"; const l=new Image(); l.onload=()=>setLogo(true); l.src="/logo.png"; },[]);
-  const [tab,setTab]=useState<typeof TABS[number][0]>("home"), [q,setQ]=useState("");
+  const [tab,setTab]=useState<typeof TABS[number][0]>("home"), [q,setQ]=useState(""), [sMode,setSMode]=useState<"matches"|"players">("matches");
   const ar=lang==="ar";
   const t=T[lang];
   const tn=(n:string)=>localTeam(n,lang);
@@ -123,8 +125,10 @@ export default function Home(){
       <div className="brand">{logo&&<img src="/logo.png" alt="" className="brand__img"/>}<h1 className="logo silver-blue-text title-in">24HOURS</h1></div>
     </header>
     {photo&&<img src="/hero.jpg" alt="" className="mt-4 aspect-[16/9] w-full object-cover"/>}
-    {tab==="search"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="surface mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
-    {(tab==="home"||tab==="search")&&<>
+    {tab==="search"&&<div className="mt-4 flex gap-2" role="tablist">{([["matches","المباريات","Matches"],["players","اللاعبون","Players"]] as const).map(([k,a,e])=><button key={k} role="tab" aria-selected={sMode===k} onClick={()=>setSMode(k)} className={`px-4 text-sm ${sMode===k?"chip-on":"surface"}`}>{ar?a:e}</button>)}</div>}
+    {tab==="search"&&sMode==="players"&&<PlayerSearch league={league} setLeague={setLeague} ar={ar} tn={tn}/>}
+    {tab==="search"&&sMode==="matches"&&<input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"ابحث عن فريق أو دوري":"Search team or league"} aria-label={ar?"بحث":"Search"} className="surface mt-4 w-full rounded-xl px-4 py-3 text-base"/>}
+    {(tab==="home"||(tab==="search"&&sMode==="matches"))&&<>
     <div className="mt-5 flex gap-2">
       {(["football"] as Sport[]).map(s=><button key={s} onClick={()=>setSport(s)} className={`rounded-full px-4 py-1.5 text-sm ${sport===s?"chip-on":"surface"}`}>{t[s]}</button>)}
     </div>
@@ -159,6 +163,7 @@ export default function Home(){
 
     {tab==="home"&&<Romano ar={ar}/>}
     {tab==="home"&&<VarArchive ar={ar}/>}
+    {tab==="home"&&<button onClick={()=>{setHubInit("analytics");setTab("winners");window.scrollTo({top:0})}} className="surface mt-6 flex w-full items-center justify-between gap-3 px-4 py-3 text-start text-sm"><span><b className="block">{ar?"التحليلات المتقدمة":"Advanced analytics"}</b><span className="opacity-70">{ar?"xG وxA والتسديدات والخرائط ومقارنة اللاعبين":"xG, xA, shots, maps and player comparison"}</span></span><span aria-hidden="true">→</span></button>}
 
     {tab==="reports"&&sport!=="football"&&<p className="surface mt-6 p-4 text-sm">{ar?"التقارير متوفرة لكرة القدم فقط. بدّل الرياضة من الرئيسية.":"Reports are available for football only."}</p>}
     {tab==="reports"&&sport==="football"&&<section className="mt-6">
@@ -188,9 +193,10 @@ export default function Home(){
     </section>}
 
     <div role="status" aria-live="polite" className="goal-alerts">{alerts.map(({k,m})=><p key={k} className="goal-alert"><b>{ar?"هدف!":"Goal!"}</b> {tn(m.home.name)} {m.score[0]} - {m.score[1]} {tn(m.away.name)}</p>)}</div>
+    <SourcesFooter ar={ar}/>
     <footer className="signature" aria-label="signature">MO77</footer>
     <nav aria-label={ar?"التنقل الرئيسي":"Main navigation"} className="app-nav">
-      <svg width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="nav-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" style={{stopColor:"var(--p1)"}}/><stop offset="1" style={{stopColor:"var(--p2)"}}/></linearGradient></defs></svg>
+      <svg width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="nav-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" style={{stopColor:"var(--p1)"}}/><stop offset="1" style={{stopColor:"var(--p-soft)"}}/></linearGradient></defs></svg>
       <ul className="app-nav__list">
         {TABS.map(([k,d,a,en])=><li key={k}><button onClick={()=>{setTab(k);window.scrollTo({top:0,behavior:"smooth"});}} aria-current={tab===k?"page":undefined} className="app-nav__item">
           <svg viewBox="0 0 24 24" fill="none" stroke="url(#nav-grad)" strokeWidth={tab===k?2.2:1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>
